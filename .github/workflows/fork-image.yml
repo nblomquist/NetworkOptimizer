@@ -1,9 +1,9 @@
 name: Publish reviewed fork image
 
-# A branch push is available for review. Only pushing this separate tag publishes an image.
+# One-time release launcher. Build the reviewed source commit.
 on:
   push:
-    tags: ['nb-image-2.12.0-nb.1']
+    branches: ['publish/2.12.0-nb.1']
 
 permissions:
   contents: read
@@ -17,6 +17,8 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: a8e9db8c1df4ce68a943088971dd7871c0b6123b
       - uses: docker/setup-qemu-action@v3
         with:
           platforms: arm64
@@ -35,5 +37,5 @@ jobs:
           tags: ghcr.io/nblomquist/network-optimizer:2.12.0-nb.1
           labels: |
             org.opencontainers.image.source=https://github.com/nblomquist/NetworkOptimizer
-            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.revision=a8e9db8c1df4ce68a943088971dd7871c0b6123b
             org.opencontainers.image.version=2.12.0+nb.1
