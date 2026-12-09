@@ -8,7 +8,29 @@ Choose **Settings → Cellular Modem → ModemManager / mmcli (SSH)** to poll a 
 
 ## Enable detailed radio readings
 
-If the dashboard says **Extended radio readings are unavailable**, check ModemManager on the OpenWrt router. Run `mmcli -L` to find the modem number, then use that number in place of `0` below.
+### Keep 30-second sampling enabled after reboot
+
+Save the interval on the OpenWrt router. In the OpenWrt web interface, go to **Network → Interfaces**, edit the interface that uses the **ModemManager** protocol, set **General Settings → Signal Refresh Rate** to `30` seconds, then save and apply. OpenWrt applies that value whenever it brings the cellular interface up, including after a reboot. Network Optimizer reads the samples on its regular polls.
+
+If sampling is already running and you want to save the setting without cycling the connection, use the router shell. This command shows which interface uses ModemManager.
+
+```sh
+uci show network | grep "\\.proto='modemmanager'$"
+```
+
+For `network.cellular.proto='modemmanager'`, run the following commands. Substitute the interface name from your output if it differs.
+
+```sh
+uci set network.cellular.signalrate='30'
+uci commit network
+uci get network.cellular.signalrate
+```
+
+The last command should print `30`. These commands save the setting for the next interface startup. If 30-second sampling is already active, setup is complete. To start sampling immediately on a modem that currently reports zero, use the commands below. [OpenWrt 25.12 interface setup](https://github.com/openwrt/packages/blob/openwrt-25.12/net/modemmanager/files/lib/netifd/proto/modemmanager.sh#L742-L748)
+
+### Verify the running modem
+
+Run `mmcli -L` on the router to find the modem number, then use that number in place of `0` below.
 
 ```sh
 mmcli -m 0 --signal-get
@@ -24,7 +46,7 @@ mmcli -m 0 --signal-get
 
 Once the output shows measurements under a radio heading such as `5G`, select **Refresh** on the **Cellular Stats** dashboard card. ModemManager collects samples on its own timer. Each Network Optimizer refresh reads the latest sample with `--signal-get`. Set the interval once per modem session. On ModemManager 1.24.0, repeating `--signal-setup=30` on an enabled modem restarts the timer and requests another sample, even when the interval is already 30 seconds.
 
-After a router reboot or ModemManager restart, check the modem number and refresh rate again. Reapply the setting if the rate has returned to zero. To turn periodic sampling off, run `mmcli -m 0 --signal-setup=0` with the current modem number.
+To turn periodic sampling off, save a **Signal Refresh Rate** of `0` for the interface. To stop it in the current session as well, run `mmcli -m 0 --signal-setup=0` with the current modem number.
 
 Basic status works even when extended readings are unavailable. The percentage on the card is a separate estimate. ModemManager marks it as recent, cached, or age unknown. Only a recent estimate enters the signal-quality chart or alert evaluator.
 
