@@ -151,6 +151,7 @@ SFP-based ONT monitoring (modules plugged into your gateway that expose DDM opti
 - **Ubiquiti** - U-LTE, U5G-Max, U5G-Backup, and the UDR-5G-Max's built-in modem (over Gateway SSH)
 - **Netgear Nighthawk** - modems and hotspots (MR5200, M6)
 - **GL-iNet / Quectel** - modems and routers (GL-X3000, GL-XE3000, GL-X2000, GL-E750V2, GL-E5800 Mudi 7)
+- **ModemManager / mmcli** - OpenWrt routers such as the GL-XE3000. [Set up 30-second signal sampling for detailed radio readings](docs/modemmanager.md#enable-detailed-radio-readings).
 - **Inseego** - FX4100 5G gateway
 - **MikroTik** - RouterOS 7 LTE/5G routers over SSH
 - **Zyxel** - NR7101, NR7102, NR7301, NR7302, NR7303, NR5103E, NR5103 v2, NR5307, FWA505, FWA510, FWA710, LTE3202, LTE5398, LTE7490
