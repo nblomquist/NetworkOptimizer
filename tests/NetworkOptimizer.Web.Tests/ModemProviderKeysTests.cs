@@ -15,6 +15,7 @@ public class ModemProviderKeysTests
     [InlineData("", true, false, false)]
     [InlineData("qmicli", true, false, false)]
     [InlineData("unifi-gateway", false, true, false)]
+    [InlineData("modemmanager", false, false, true)]
     [InlineData("quectel-at", false, false, true)]
     [InlineData("quectel-ssh", false, false, true)]
     [InlineData("mikrotik-routeros", false, false, true)]

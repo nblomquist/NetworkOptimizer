@@ -6,6 +6,7 @@ using NetworkOptimizer.Monitoring.Providers;
 using NetworkOptimizer.Storage.Models;
 using NetworkOptimizer.Storage.Services;
 using NetworkOptimizer.Web.Services;
+using NetworkOptimizer.Web.Services.Ssh;
 using NetworkOptimizer.Web.Services.CellularModemProviders;
 using Xunit;
 
@@ -82,7 +83,7 @@ public class ModemStoredSshKeyTests
 
         foreach (var connection in new[]
                  {
-                     await QuectelAtModemProvider.ToConnectionInfoAsync(context),
+                     await SshConnectionInfo.FromModemAsync(context),
                      await MikroTikRouterOsProvider.ToConnectionInfoAsync(context),
                  })
         {
@@ -100,7 +101,7 @@ public class ModemStoredSshKeyTests
 
         foreach (var connection in new[]
                  {
-                     await QuectelAtModemProvider.ToConnectionInfoAsync(context),
+                     await SshConnectionInfo.FromModemAsync(context),
                      await MikroTikRouterOsProvider.ToConnectionInfoAsync(context),
                  })
         {
@@ -115,6 +116,8 @@ public class ModemStoredSshKeyTests
     [InlineData(ModemProviderKeys.MikroTikRouterOs, true, true)]
     [InlineData(ModemProviderKeys.QuectelAt, false, false)]
     [InlineData(ModemProviderKeys.QuectelAt, true, true)]
+    [InlineData(ModemProviderKeys.ModemManager, true, true)]
+    [InlineData(ModemProviderKeys.ModemManager, false, false)]
     [InlineData(ModemProviderKeys.Qmicli, true, false)]
     public void The_stored_key_is_offered_only_to_a_per_modem_SSH_modem_that_opts_in(
         string provider, bool useManagedSshKey, bool offered)
@@ -134,7 +137,7 @@ public class ModemStoredSshKeyTests
 
         foreach (var connection in new[]
                  {
-                     await QuectelAtModemProvider.ToConnectionInfoAsync(context),
+                     await SshConnectionInfo.FromModemAsync(context),
                      await MikroTikRouterOsProvider.ToConnectionInfoAsync(context),
                  })
         {

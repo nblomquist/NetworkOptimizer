@@ -1,6 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
+    <!-- Build metadata identifies the fork while keeping the upstream stable agent version. -->
+    <MinVerVersionOverride Condition="'$(MinVerVersionOverride)' == ''">2.12.0+nb.1</MinVerVersionOverride>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

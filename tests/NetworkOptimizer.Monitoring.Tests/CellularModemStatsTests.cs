@@ -132,7 +132,7 @@ public class CellularModemStatsTests
             Nr5g = new SignalInfo { Rsrp = -100 }
         };
 
-        lteStats.SignalQuality.Should().BeGreaterThan(nr5gStats.SignalQuality);
+        lteStats.SignalQuality.Should().BeGreaterThan(nr5gStats.SignalQuality!.Value);
         lteStats.SignalQuality.Should().Be(66);  // LTE: (-100+120)*(100/30) = 66.67 truncated
         nr5gStats.SignalQuality.Should().Be(33); // 5G: (-100+110)*(100/30) = 33.33 truncated
     }

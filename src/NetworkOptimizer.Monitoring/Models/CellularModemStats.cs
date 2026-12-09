@@ -12,7 +12,9 @@ public enum CellularNetworkMode
     /// <summary>5G Non-Standalone - LTE anchor with 5G NR data (EN-DC)</summary>
     Nr5gNsa,
     /// <summary>5G Standalone - Pure 5G NR without LTE anchor</summary>
-    Nr5gSa
+    Nr5gSa,
+    /// <summary>5G is reported without the standalone architecture.</summary>
+    Nr5g
 }
 
 /// <summary>
@@ -65,6 +67,13 @@ public class CellularModemStats
 
     /// <summary>Model of the radio module (RG650V-NA, EM9291). <see cref="SoftwareVersion"/> is its build.</summary>
     public string? ModuleModel { get; set; }
+
+    /// <summary>State and active technologies as reported by ModemManager, independently of signal readings.</summary>
+    public string? ModemState { get; set; }
+    public string[]? ReportedAccessTechnologies { get; set; }
+    public int? ReportedSignalQuality { get; set; }
+    public bool? SignalQualityRecent { get; set; }
+    public string? SignalReadWarning { get; set; }
 
     // Connection status
     public string RegistrationState { get; set; } = "";
@@ -123,6 +132,7 @@ public class CellularModemStats
         CellularNetworkMode.Lte => "LTE (4G)",
         CellularNetworkMode.Nr5gNsa => "5G NSA (EN-DC)",
         CellularNetworkMode.Nr5gSa => "5G SA",
+        CellularNetworkMode.Nr5g => "5G",
         _ => "Unknown"
     };
 
@@ -134,6 +144,7 @@ public class CellularModemStats
         CellularNetworkMode.Lte => "LTE",
         CellularNetworkMode.Nr5gNsa => "5G NSA",
         CellularNetworkMode.Nr5gSa => "5G SA",
+        CellularNetworkMode.Nr5g => "5G",
         _ => "?"
     };
 
@@ -144,12 +155,16 @@ public class CellularModemStats
     {
         CellularNetworkMode.Lte => "Connected to 4G LTE network",
         CellularNetworkMode.Nr5gNsa => "5G Non-Standalone: LTE anchor with 5G NR for data (EN-DC mode)",
+        CellularNetworkMode.Nr5g => "5G radio technology reported",
         CellularNetworkMode.Nr5gSa => "5G Standalone: Pure 5G NR connection without LTE anchor",
         _ => "No cellular connection detected"
     };
 
     // Computed signal quality (0-100)
-    public int SignalQuality => CalculateSignalQuality();
+    public int? SignalQuality => ModemState == null ? CalculateSignalQuality() : ReportedSignalQuality;
+
+    /// <summary>A cached or undated modem estimate is displayed but does not create a new sample or alert.</summary>
+    public int? FreshSignalQuality => ModemState == null || SignalQualityRecent == true ? SignalQuality : null;
 
     /// <summary>The signal class ("signal-excellent" .. "signal-poor") for a Signal Quality, in 20-point steps.</summary>
     public static string QualityClass(int quality) => quality switch
@@ -189,6 +204,13 @@ public class CellularModemStats
 
     private CellularNetworkMode DetermineNetworkMode()
     {
+        if (ReportedAccessTechnologies is { } technologies)
+        {
+            if (technologies.Contains("5gnr")) return CellularNetworkMode.Nr5g;
+            if (technologies.Contains("lte")) return CellularNetworkMode.Lte;
+            return CellularNetworkMode.Unknown;
+        }
+
         bool hasLte = Lte?.Rsrp.HasValue == true;
         bool hasNr5g = Nr5g?.Rsrp.HasValue == true;
 
@@ -289,6 +311,8 @@ public class SignalInfo
 
     /// <summary>Signal-to-Noise Ratio (dB)</summary>
     public double? Snr { get; set; }
+
+    public bool HasMeasurements => Rsrp.HasValue || Rsrq.HasValue || Rssi.HasValue || Snr.HasValue;
 
     /// <summary>Signal bars (1-5) based on RSRP</summary>
     public int Bars => CalculateBars();

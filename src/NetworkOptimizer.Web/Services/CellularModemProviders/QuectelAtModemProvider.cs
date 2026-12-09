@@ -47,7 +47,7 @@ public sealed class QuectelAtModemProvider : ICellularModemProvider
         _logger.LogInformation("Polling GL-iNet modem {Name} at {Host}", context.Name, context.Host);
 
         var host = context.Host;
-        var connection = await ToConnectionInfoAsync(context);
+        var connection = await SshConnectionInfo.FromModemAsync(context);
         if (!connection.HasCredentials)
         {
             _logger.LogWarning("No SSH credentials configured for modem {Name}", context.Name);
@@ -110,7 +110,7 @@ public sealed class QuectelAtModemProvider : ICellularModemProvider
         ModemPollContext context,
         CancellationToken cancellationToken = default)
     {
-        var connection = await ToConnectionInfoAsync(context);
+        var connection = await SshConnectionInfo.FromModemAsync(context);
         if (!connection.HasCredentials)
             return (false, "SSH credentials not configured for this modem");
 
@@ -142,23 +142,5 @@ public sealed class QuectelAtModemProvider : ICellularModemProvider
         {
             return (false, $"Connection failed: {ex.Message}");
         }
-    }
-
-    /// <summary>
-    /// Build SSH connection info from per-modem credentials in the poll context.
-    /// </summary>
-    internal static async Task<SshConnectionInfo> ToConnectionInfoAsync(ModemPollContext context)
-    {
-        var (host, port) = await context.Dialer.ResolveAsync(context.Host, context.Port > 0 ? context.Port : 22);
-        return new SshConnectionInfo
-        {
-            Host = host,
-            Port = port,
-            Username = context.Username ?? "root",
-            Password = context.Password,
-            PrivateKeyPath = context.PrivateKeyPath,
-            StoredPrivateKeyPem = context.StoredPrivateKeyPem,
-            StoredPrivateKeyPassphrase = context.StoredPrivateKeyPassphrase,
-        };
     }
 }

@@ -108,22 +108,35 @@
 
         <!-- Signal Quality Bar -->
         <div class="signal-quality-section signal-spark-host">
-            @{ var qFloor = QualityFloor(_spark, modemStats.SignalQuality); }
-            <SignalSparkline Points="_spark" Current="modemStats.SignalQuality" DomainLow="qFloor" DomainHigh="100"
-                             Stops="SignalGauge.QualityStops(qFloor)" EndClass="@QualityClass(modemStats.SignalQuality)" Join="SignalSparkline.SparkJoin.Level"
-                             TaperFill="currentColor" TaperUp="calc(var(--spark-root-h, 5.6px) - 0.875px)" />
-            <div class="cell-spark-hero" data-spark-value>
-                <div class="signal-bars @QualityClass(modemStats.SignalQuality)" data-spark-anchor="root">
-                    @for (int i = 1; i <= 5; i++)
-                    {
-                        <div class="signal-bar @(i <= GetSignalBars() ? "active" : "")"></div>
-                    }
+            @if (modemStats.SignalQuality is int quality)
+            {
+                @if (modemStats.FreshSignalQuality.HasValue)
+                {
+                    var qFloor = QualityFloor(_spark, quality);
+                    <SignalSparkline Points="_spark" Current="quality" DomainLow="qFloor" DomainHigh="100"
+                                     Stops="SignalGauge.QualityStops(qFloor)" EndClass="@QualityClass(quality)" Join="SignalSparkline.SparkJoin.Level"
+                                     TaperFill="currentColor" TaperUp="calc(var(--spark-root-h, 5.6px) - 0.875px)" />
+                }
+                <div class="cell-spark-hero" data-spark-value>
+                    <div class="signal-bars @QualityClass(quality)" data-spark-anchor="root">
+                        @for (int i = 1; i <= 5; i++)
+                        {
+                            <div class="signal-bar @(i <= CellularModemStats.QualityBars(quality) ? "active" : "")"></div>
+                        }
+                    </div>
+                    <div class="signal-quality-text">
+                        <span class="quality-value">@quality%</span>
+                        <span class="quality-label">@QualityLabel</span>
+                    </div>
                 </div>
+            }
+            else
+            {
                 <div class="signal-quality-text">
-                    <span class="quality-value">@modemStats.SignalQuality%</span>
+                    <span class="quality-value">Unavailable</span>
                     <span class="quality-label">Signal Quality</span>
                 </div>
-            </div>
+            }
             <div class="modem-nav">
                 @if (configuredModems.Count > 1)
                 {
@@ -153,7 +166,26 @@
         </div>
 
         <!-- Carrier Info -->
-        @if (modemStats.NetworkMode == CellularNetworkMode.Unknown)
+        @if (modemStats.ModemState is { } modemState)
+        {
+            <div class="carrier-info">
+                <span class="carrier-name">@modemStats.Carrier</span>
+                <span>@modemState</span>
+                @if (modemStats.ReportedAccessTechnologies is { Length: > 0 } tech)
+                {
+                    <span class="network-mode-badge">@string.Join(" + ", tech.Select(t => t == "5gnr" ? "5G" : t.ToUpperInvariant()))</span>
+                }
+                @if (modemStats.IsRoaming)
+                {
+                    <span class="roaming-badge">Roaming</span>
+                }
+            </div>
+            @if (modemStats.SignalReadWarning is { } warning)
+            {
+                <div class="network-mode-description">@warning</div>
+            }
+        }
+        else if (modemStats.NetworkMode == CellularNetworkMode.Unknown)
         {
             <div class="carrier-info">
                 <span class="carrier-name" style="color: var(--text-muted);">No signal - modem may be connecting</span>
@@ -198,23 +230,27 @@
 
         <!-- Signal Metrics Grid -->
         <div class="cellular-metrics">
-            @if (modemStats.Nr5g != null && (modemStats.Nr5g.Rsrp.HasValue || modemStats.Nr5g.Rsrq.HasValue || modemStats.Nr5g.Snr.HasValue))
+            @if (modemStats.Nr5g?.HasMeasurements == true)
             {
                 <div class="metric-box metric-5g signal-spark-host">
                     @RsrpSpark(_nrSpark, modemStats.Nr5g.Rsrp, is5g: true)
                     <div class="metric-header">5G NR</div>
                     <div class="metric-content" data-spark-fill>
+                        @if (modemStats.ModemState != null && modemStats.Nr5g.Rssi is double rssiNr5g)
+                        {
+                            <div class="metric-row"><span class="metric-label">RSSI:</span><span class="metric-value">@rssiNr5g.ToString("F1") dBm</span></div>
+                        }
                         <div class="metric-row">
                             <span class="metric-label">RSRP:</span>
-                            <span class="metric-value @GetRsrpClass(modemStats.Nr5g.Rsrp, is5g: true)">@modemStats.Nr5g.Rsrp?.ToString("F1") dBm</span>
+                            <span class="metric-value @GetRsrpClass(modemStats.Nr5g.Rsrp, is5g: true)">@(modemStats.Nr5g.Rsrp is double rsrpNr5g ? $"{rsrpNr5g:F1} dBm" : "—")</span>
                         </div>
                         <div class="metric-row">
                             <span class="metric-label">RSRQ:</span>
-                            <span class="metric-value">@modemStats.Nr5g.Rsrq?.ToString("F1") dB</span>
+                            <span class="metric-value">@(modemStats.Nr5g.Rsrq is double rsrqNr5g ? $"{rsrqNr5g:F1} dB" : "—")</span>
                         </div>
                         <div class="metric-row">
                             <span class="metric-label">SNR:</span>
-                            <span class="metric-value @GetSnrClass(modemStats.Nr5g.Snr)">@modemStats.Nr5g.Snr?.ToString("F1") dB</span>
+                            <span class="metric-value @GetSnrClass(modemStats.Nr5g.Snr)">@(modemStats.Nr5g.Snr is double snrNr5g ? $"{snrNr5g:F1} dB" : "—")</span>
                         </div>
                     </div>
                 </div>
@@ -228,23 +264,27 @@
                     </div>
                 </div>
             }
-            @if (modemStats.Lte != null && (modemStats.Lte.Rsrp.HasValue || modemStats.Lte.Rsrq.HasValue || modemStats.Lte.Snr.HasValue))
+            @if (modemStats.Lte?.HasMeasurements == true)
             {
                 <div class="metric-box metric-lte signal-spark-host">
                     @RsrpSpark(_lteSpark, modemStats.Lte.Rsrp, is5g: false)
                     <div class="metric-header">LTE</div>
                     <div class="metric-content" data-spark-fill>
+                        @if (modemStats.ModemState != null && modemStats.Lte.Rssi is double rssiLte)
+                        {
+                            <div class="metric-row"><span class="metric-label">RSSI:</span><span class="metric-value">@rssiLte.ToString("F1") dBm</span></div>
+                        }
                         <div class="metric-row">
                             <span class="metric-label">RSRP:</span>
-                            <span class="metric-value @GetRsrpClass(modemStats.Lte.Rsrp, is5g: false)">@modemStats.Lte.Rsrp?.ToString("F1") dBm</span>
+                            <span class="metric-value @GetRsrpClass(modemStats.Lte.Rsrp, is5g: false)">@(modemStats.Lte.Rsrp is double rsrpLte ? $"{rsrpLte:F1} dBm" : "—")</span>
                         </div>
                         <div class="metric-row">
                             <span class="metric-label">RSRQ:</span>
-                            <span class="metric-value">@modemStats.Lte.Rsrq?.ToString("F1") dB</span>
+                            <span class="metric-value">@(modemStats.Lte.Rsrq is double rsrqLte ? $"{rsrqLte:F1} dB" : "—")</span>
                         </div>
                         <div class="metric-row">
                             <span class="metric-label">SNR:</span>
-                            <span class="metric-value @GetSnrClass(modemStats.Lte.Snr)">@modemStats.Lte.Snr?.ToString("F1") dB</span>
+                            <span class="metric-value @GetSnrClass(modemStats.Lte.Snr)">@(modemStats.Lte.Snr is double snrLte ? $"{snrLte:F1} dB" : "—")</span>
                         </div>
                     </div>
                 </div>
@@ -252,7 +292,7 @@
         </div>
 
         <!-- Band and Cell Info -->
-        @if (modemStats.ActiveBand != null || modemStats.ServingCell != null || _usage != null)
+        @if (modemStats.ActiveBand != null || modemStats.ServingCell != null || _usage != null || (modemStats.ModemState != null && ModuleName() != null))
         {
             <div class="cell-info @(_usage != null ? "has-usage" : null)">
                 <div class="cell-info-list">
@@ -1018,6 +1058,7 @@
     private string GetConnectionStatus()
     {
         if (modemStats == null) return "disconnected";
+        if (modemStats.ModemState is { } state) return state == "connected" ? "active" : "warning";
         if (modemStats.RegistrationState?.Contains("registered", StringComparison.OrdinalIgnoreCase) == true)
             return "active";
         return "warning";
@@ -1142,11 +1183,15 @@
         return low >= 50 ? 50 : Math.Max(0, Math.Floor((low - 5) / 10) * 10);
     }
 
-    /// <summary>The signal-* grade of a quality reading, at the same steps where <see cref="GetSignalBars"/> adds a bar.</summary>
     private static string QualityClass(int quality) => CellularModemStats.QualityClass(quality);
 
-    // Derive bars directly from SignalQuality percentage (0-100 -> 0-5 bars); the LAN map uses the same steps.
-    private int GetSignalBars() => modemStats == null ? 0 : CellularModemStats.QualityBars(modemStats.SignalQuality);
+    private string QualityLabel => modemStats?.ModemState == null ? "Signal Quality"
+        : modemStats.SignalQualityRecent switch
+        {
+            true => "Reported quality · recent",
+            false => "Reported quality · cached",
+            null => "Reported quality · age unknown"
+        };
 
     private string GetNetworkModeBadgeClass()
     {

@@ -2,8 +2,8 @@
 # Stage 1: Build stage with full .NET SDK
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 
-# Version passed from CI/CD (MinVer can't access .git in Docker context)
-ARG VERSION=0.0.0-alpha.0
+# An explicit release version overrides the web project's fork version.
+ARG VERSION
 
 WORKDIR /src
 
@@ -56,7 +56,7 @@ RUN if [ "$(cat /tmp/rid)" = "linux-arm64" ]; then export PROTOBUF_PROTOC=/usr/b
     --self-contained false \
     -p:PublishReadyToRun=true \
     --no-restore \
-    -p:MinVerVersionOverride=${VERSION}
+    ${VERSION:+-p:MinVerVersionOverride=$VERSION}
 
 # Stage 2: Build uwnspeedtest Go binaries
 # - Container's native arch: for server-side WAN speed tests (local execution)

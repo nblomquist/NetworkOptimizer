@@ -369,7 +369,7 @@ public class PhysicalLinkResolver
         var qualities = pts.Where(p => p.SignalQuality.HasValue).Select(p => (double)p.SignalQuality!.Value).ToList();
         var quality = Median(qualities);
         var worstQuality = SeriesStats.Percentile(qualities, 0.10);
-        if (quality is null && live != null) quality = live.SignalQuality;
+        if (quality is null && live != null) quality = live.FreshSignalQuality;
 
         var (had5g, latestMode, downgraded) = ResolveCellularMode(pts, aggregate, live);
 

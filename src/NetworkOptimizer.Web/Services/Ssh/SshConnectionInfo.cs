@@ -1,3 +1,4 @@
+using NetworkOptimizer.Monitoring.Providers;
 using NetworkOptimizer.Storage.Models;
 
 namespace NetworkOptimizer.Web.Services.Ssh;
@@ -8,6 +9,24 @@ namespace NetworkOptimizer.Web.Services.Ssh;
 /// </summary>
 public class SshConnectionInfo
 {
+    /// <summary>
+    /// Build SSH connection info from per-modem credentials in the poll context.
+    /// </summary>
+    internal static async Task<SshConnectionInfo> FromModemAsync(ModemPollContext context)
+    {
+        var (host, port) = await context.Dialer.ResolveAsync(context.Host, context.Port > 0 ? context.Port : 22);
+        return new SshConnectionInfo
+        {
+            Host = host,
+            Port = port,
+            Username = context.Username ?? "root",
+            Password = context.Password,
+            PrivateKeyPath = context.PrivateKeyPath,
+            StoredPrivateKeyPem = context.StoredPrivateKeyPem,
+            StoredPrivateKeyPassphrase = context.StoredPrivateKeyPassphrase,
+        };
+    }
+
     /// <summary>SSH hostname or IP address</summary>
     public required string Host { get; set; }
 

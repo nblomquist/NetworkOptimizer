@@ -1858,11 +1858,12 @@ public class LanFlowMapService
                 node.CellularModemId = modemId;
                 var stats = await Cellular.GetCachedStatsAsync(modemId);
                 if (stats == null || DateTime.UtcNow - stats.Timestamp > CellularMaxAge) continue;
-                node.CellularSignalQuality = stats.SignalQuality;
+                node.CellularSignalQuality = stats.FreshSignalQuality;
                 node.CellularMode = stats.NetworkMode switch
                 {
                     NetworkOptimizer.Monitoring.Models.CellularNetworkMode.Lte => "LTE",
-                    NetworkOptimizer.Monitoring.Models.CellularNetworkMode.Nr5gNsa
+                    NetworkOptimizer.Monitoring.Models.CellularNetworkMode.Nr5g
+                        or NetworkOptimizer.Monitoring.Models.CellularNetworkMode.Nr5gNsa
                         or NetworkOptimizer.Monitoring.Models.CellularNetworkMode.Nr5gSa => "5G",
                     _ => null,
                 };

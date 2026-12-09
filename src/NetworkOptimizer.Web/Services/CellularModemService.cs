@@ -353,9 +353,11 @@ public class CellularModemService : ICellularModemService, IDisposable
 
                     _ = _alertEvaluator.EvaluateAsync(
                         modem.Id, modem.Name,
-                        stats.SignalQuality, stats.NetworkMode, stats.IsRoaming);
+                        stats.FreshSignalQuality, stats.NetworkMode, stats.IsRoaming);
                 }
 
+                if (stats.ModemState is { } state)
+                    return (true, $"Modem polled successfully ({state}). {stats.SignalReadWarning}".TrimEnd());
                 return (true, $"Modem polled successfully. RSRP: {stats.Lte?.Rsrp ?? stats.Nr5g?.Rsrp}dBm");
             }
             else
@@ -547,24 +549,36 @@ public class CellularModemService : ICellularModemService, IDisposable
         var modemId = modem.Id.ToString();
         var provider = modem.Provider ?? "qmicli";
 
-        // Write NR5G signal if present
-        if (stats.Nr5g?.Rsrp.HasValue == true)
+        // mmcli can supply a recent percentage without any per-radio readings.
+        if (stats.ModemState != null && stats.Nr5g == null && stats.Lte == null)
+        {
+            _ = _influx.WriteCellularAsync(modemId, stats.ModemName, provider, stats.NetworkModeLabel,
+                stats.Carrier, bandName: null, channel: null, bandwidthMhz: null,
+                rsrp: null, rsrq: null, snr: null, rssi: null, signalQuality: stats.FreshSignalQuality,
+                signalBars: null, isRoaming: stats.IsRoaming, timestamp: stats.Timestamp,
+                softwareVersion: stats.SoftwareVersion, moduleVendor: stats.ModuleVendor, moduleModel: stats.ModuleModel);
+        }
+
+        // ModemManager may supply only RSSI or SNR for a radio.
+        var nr = stats.Nr5g;
+        var hasNrPoint = nr != null && (nr.Rsrp.HasValue || stats.ModemState != null);
+        if (nr != null && hasNrPoint)
         {
             _ = _influx.WriteCellularAsync(
                 modemId: modemId,
                 modemName: stats.ModemName,
                 provider: provider,
-                networkMode: stats.NetworkModeLabel,
+                networkMode: stats.ModemState != null ? "5G" : stats.NetworkModeLabel,
                 carrier: stats.Carrier,
                 bandName: stats.ActiveBand?.BandName,
                 channel: stats.ActiveBand?.Channel,
                 bandwidthMhz: stats.ActiveBand?.BandwidthMhz,
-                rsrp: stats.Nr5g.Rsrp,
-                rsrq: stats.Nr5g.Rsrq,
-                snr: stats.Nr5g.Snr,
-                rssi: stats.Nr5g.Rssi,
-                signalQuality: stats.SignalQuality,
-                signalBars: stats.Nr5g.Bars,
+                rsrp: nr.Rsrp,
+                rsrq: nr.Rsrq,
+                snr: nr.Snr,
+                rssi: nr.Rssi,
+                signalQuality: stats.FreshSignalQuality,
+                signalBars: nr.Rsrp.HasValue ? nr.Bars : null,
                 isRoaming: stats.IsRoaming,
                 timestamp: stats.Timestamp,
                 softwareVersion: stats.SoftwareVersion,
@@ -574,10 +588,10 @@ public class CellularModemService : ICellularModemService, IDisposable
         }
 
         // Write LTE signal (always present in LTE-only and NSA modes)
-        if (stats.Lte?.Rsrp.HasValue == true)
+        if (stats.Lte is { } lte && (lte.Rsrp.HasValue || stats.ModemState != null))
         {
             // In NSA mode, signal quality is on the NR5G point; in LTE-only, attach it here
-            var lteSignalQuality = stats.Nr5g?.Rsrp.HasValue == true ? (int?)null : stats.SignalQuality;
+            var lteSignalQuality = hasNrPoint ? null : stats.FreshSignalQuality;
 
             // Cell identity rides the LTE point because get-cell-tower-info describes the
             // LTE anchor even under NR. Absent tower data must not read as zero neighbors.
@@ -593,12 +607,12 @@ public class CellularModemService : ICellularModemService, IDisposable
                 bandName: null,
                 channel: null,
                 bandwidthMhz: null,
-                rsrp: stats.Lte.Rsrp,
-                rsrq: stats.Lte.Rsrq,
-                snr: stats.Lte.Snr,
-                rssi: stats.Lte.Rssi,
+                rsrp: lte.Rsrp,
+                rsrq: lte.Rsrq,
+                snr: lte.Snr,
+                rssi: lte.Rssi,
                 signalQuality: lteSignalQuality,
-                signalBars: stats.Lte.Bars,
+                signalBars: lte.Rsrp.HasValue ? lte.Bars : null,
                 isRoaming: stats.IsRoaming,
                 timestamp: stats.Timestamp.AddTicks(1),
                 timingAdvanceUs: cell?.TimingAdvance,

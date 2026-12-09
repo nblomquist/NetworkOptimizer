@@ -68,6 +68,7 @@ public class ModemMonitorRegistry : BackgroundService, ISiteScopedRegistry
                 QmicliModemProvider.ForGateway(
                     _serviceProvider.GetRequiredService<ILogger<QmicliModemProvider>>(), siteGatewaySsh),
                 ActivatorUtilities.CreateInstance<NetgearNighthawkHotspotProvider>(_serviceProvider),
+                ActivatorUtilities.CreateInstance<ModemManagerProvider>(_serviceProvider),
                 ActivatorUtilities.CreateInstance<QuectelAtModemProvider>(_serviceProvider),
                 ActivatorUtilities.CreateInstance<InseegoFxProvider>(_serviceProvider),
                 ActivatorUtilities.CreateInstance<ZyxelCpeProvider>(_serviceProvider),

@@ -19,6 +19,8 @@ public static class ModemProviderKeys
     /// <summary>GL.iNet routers, polled through their own <c>gl_modem</c> and ubus service.</summary>
     public const string QuectelAt = "quectel-at";
 
+    public const string ModemManager = "modemmanager";
+
     /// <summary>Any router with a Quectel module, polled straight at the module's AT port.</summary>
     public const string QuectelSsh = "quectel-ssh";
 
@@ -43,6 +45,7 @@ public static class ModemProviderKeys
     public static bool UsesPerModemSsh(string? provider) =>
         provider != null &&
         (provider.Equals(QuectelAt, StringComparison.OrdinalIgnoreCase) ||
+         provider.Equals(ModemManager, StringComparison.OrdinalIgnoreCase) ||
          provider.Equals(QuectelSsh, StringComparison.OrdinalIgnoreCase) ||
          provider.Equals(MikroTikRouterOs, StringComparison.OrdinalIgnoreCase));
 

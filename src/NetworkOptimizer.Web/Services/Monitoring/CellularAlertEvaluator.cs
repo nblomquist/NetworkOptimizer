@@ -40,12 +40,13 @@ public class CellularAlertEvaluator
 
     public async ValueTask EvaluateAsync(
         int modemId, string modemName,
-        int signalQuality, CellularNetworkMode networkMode, bool isRoaming,
+        int? signalQuality, CellularNetworkMode networkMode, bool isRoaming,
         CancellationToken ct = default)
     {
         var state = _states.GetOrAdd(modemId, _ => new CellularAlertState());
 
-        await EvaluateSignalQuality(state, modemId, modemName, signalQuality, ct);
+        if (signalQuality is int quality)
+            await EvaluateSignalQuality(state, modemId, modemName, quality, ct);
         await EvaluateNetworkMode(state, modemId, modemName, networkMode, ct);
         await EvaluateRoaming(state, modemId, modemName, isRoaming, ct);
     }
@@ -89,23 +90,24 @@ public class CellularAlertEvaluator
         CellularNetworkMode networkMode, CancellationToken ct)
     {
         var currentRank = ModeRank(networkMode);
-        var previousRank = state.LastKnownModeRank;
+        var previousMode = state.LastKnownMode;
 
-        state.LastKnownModeRank = currentRank;
+        state.LastKnownMode = networkMode;
 
-        if (!previousRank.HasValue || networkMode == CellularNetworkMode.Unknown)
+        if (!previousMode.HasValue || networkMode == CellularNetworkMode.Unknown)
             return;
 
-        if (currentRank < previousRank.Value && previousRank.Value > 0)
+        var previousRank = ModeRank(previousMode.Value);
+        if (currentRank < previousRank && previousRank > 0)
         {
             if (!state.NetworkDowngraded)
             {
                 state.NetworkDowngraded = true;
-                var previousMode = RankToLabel(previousRank.Value);
+                var previousLabel = ModeLabel(previousMode.Value);
                 var currentMode = ModeLabel(networkMode);
 
                 _logger.LogDebug("Cellular network downgrade: modem {ModemId} {From} -> {To}",
-                    modemId, previousMode, currentMode);
+                    modemId, previousLabel, currentMode);
 
                 await _eventBus.PublishAsync(new AlertEvent
                 {
@@ -113,20 +115,20 @@ public class CellularAlertEvaluator
                     Source = "cellular",
                     Severity = AlertSeverity.Warning,
                     Title = $"{modemName} network downgraded{_siteSuffix}",
-                    Message = $"Cellular modem {modemName} dropped from {previousMode} to {currentMode}.",
+                    Message = $"Cellular modem {modemName} dropped from {previousLabel} to {currentMode}.",
                     DeviceName = modemName,
                     SourceUrl = MonitoringLinks.HardwareStats("cellular", DateTime.UtcNow),
                     Tags = ["cellular", "network_mode"],
                     Context = new Dictionary<string, string>
                     {
                         ["modem_id"] = modemId.ToString(),
-                        ["previous_mode"] = previousMode,
+                        ["previous_mode"] = previousLabel,
                         ["current_mode"] = currentMode
                     }
                 }, ct);
             }
         }
-        else if (currentRank >= previousRank.Value)
+        else if (currentRank >= previousRank)
         {
             state.NetworkDowngraded = false;
         }
@@ -167,7 +169,7 @@ public class CellularAlertEvaluator
     {
         CellularNetworkMode.Unknown => 0,
         CellularNetworkMode.Lte => 1,
-        CellularNetworkMode.Nr5gNsa => 2,
+        CellularNetworkMode.Nr5g or CellularNetworkMode.Nr5gNsa => 2,
         CellularNetworkMode.Nr5gSa => 3,
         _ => 0
     };
@@ -175,23 +177,16 @@ public class CellularAlertEvaluator
     private static string ModeLabel(CellularNetworkMode mode) => mode switch
     {
         CellularNetworkMode.Lte => "LTE",
+        CellularNetworkMode.Nr5g => "5G",
         CellularNetworkMode.Nr5gNsa => "5G NSA",
         CellularNetworkMode.Nr5gSa => "5G SA",
-        _ => "Unknown"
-    };
-
-    private static string RankToLabel(int rank) => rank switch
-    {
-        1 => "LTE",
-        2 => "5G NSA",
-        3 => "5G SA",
         _ => "Unknown"
     };
 
     private class CellularAlertState
     {
         public bool SignalBreached;
-        public int? LastKnownModeRank;
+        public CellularNetworkMode? LastKnownMode;
         public bool NetworkDowngraded;
         public bool IsRoaming;
         public bool HasObservedRoaming;
